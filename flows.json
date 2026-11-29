@@ -1,0 +1,168 @@
+[
+  {
+    "id": "tab_temp",
+    "type": "tab",
+    "label": "Temperature Converter",
+    "disabled": false,
+    "info": "Temperature conversion dashboard (°C / °F / K) built with Node-RED + Dashboard 2.0.\n\nThe ui-template is the UI. It sends actions (convert / save / reset / clear / delete) to the function node, which does the conversion, keeps the history in flow context and sends the full state back to the UI."
+  },
+  {
+    "id": "ui_base",
+    "type": "ui-base",
+    "name": "Temperature Dashboard",
+    "path": "/dashboard",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "navigationStyle": "none",
+    "titleBarStyle": "hidden"
+  },
+  {
+    "id": "ui_theme",
+    "type": "ui-theme",
+    "name": "Dark Theme",
+    "colors": {
+      "surface": "#4a4d52",
+      "primary": "#4b86c6",
+      "bgPage": "#141517",
+      "groupBg": "#141517",
+      "groupOutline": "#141517"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "14px",
+      "groupGap": "0px",
+      "groupBorderRadius": "8px",
+      "widgetGap": "0px"
+    }
+  },
+  {
+    "id": "ui_page",
+    "type": "ui-page",
+    "name": "Temperature Converter",
+    "ui": "ui_base",
+    "path": "/temperature",
+    "icon": "thermometer",
+    "layout": "grid",
+    "theme": "ui_theme",
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "grp_main",
+    "type": "ui-group",
+    "name": "Converter",
+    "page": "ui_page",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  },
+  {
+    "id": "cmt_info",
+    "type": "comment",
+    "z": "tab_temp",
+    "name": "ThermoSense: UI sends actions -> logic converts, stores log, replies with state",
+    "info": "",
+    "x": 330,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "inj_init",
+    "type": "inject",
+    "z": "tab_temp",
+    "name": "Load state on start",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "0.5",
+    "topic": "init",
+    "x": 170,
+    "y": 220,
+    "wires": [
+      [
+        "fn_logic"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_ui",
+    "type": "ui-template",
+    "z": "tab_temp",
+    "group": "grp_main",
+    "page": "",
+    "ui": "",
+    "name": "ThermoSense UI",
+    "order": 1,
+    "width": "0",
+    "height": "0",
+    "head": "",
+    "format": "<template>\n  <div class=\"tp\">\n    <!-- top bar -->\n    <div class=\"tp-top\">\n      <div class=\"tp-brand\">\n        <div class=\"tp-logo\">TS</div>\n        <div>\n          <div class=\"tp-title\">ThermoSense</div>\n          <div class=\"tp-tag\">Temperature conversion console</div>\n        </div>\n      </div>\n      <div class=\"tp-top-r\">\n        <span class=\"tp-live\" :class=\"{ on: loaded }\"><i></i>{{ loaded ? 'Node-RED connected' : 'Connecting…' }}</span>\n        <span class=\"tp-clock\">{{ clock }}</span>\n      </div>\n    </div>\n\n    <div class=\"tp-grid\">\n      <!-- LEFT column -->\n      <div class=\"tp-col\">\n        <div class=\"tp-panel\">\n          <div class=\"tp-ph\">Input</div>\n\n          <div class=\"tp-seg\">\n            <button v-for=\"u in units\" :key=\"u.v\" :class=\"{ act: unit === u.v }\" @click=\"setUnit(u.v)\">{{ u.t }}</button>\n          </div>\n\n          <div class=\"tp-num\" :class=\"{ bad: isError }\">\n            <input type=\"number\" step=\"any\" v-model=\"value\" @input=\"onInput\" @keyup.enter=\"save\" placeholder=\"0.00\" />\n            <span class=\"tp-suffix\">{{ unitSym(unit) }}</span>\n          </div>\n          <div class=\"tp-err\" v-if=\"isError\">⚠ {{ result.message }}</div>\n          <div class=\"tp-hint\" v-else>Type a value. Press <b>Enter</b> to log it</div>\n\n          <div class=\"tp-presets\">\n            <span>Presets:</span>\n            <button v-for=\"p in presets\" :key=\"p.l\" @click=\"preset(p)\">{{ p.l }}</button>\n          </div>\n\n          <div class=\"tp-btns\">\n            <button class=\"tp-b tp-b-main\" :disabled=\"!ok\" @click=\"save\">＋ Log reading</button>\n            <button class=\"tp-b\" @click=\"reset\">Clear</button>\n          </div>\n          <div class=\"tp-toast\" v-if=\"notice && notice.type !== 'error'\">{{ notice.text }}</div>\n        </div>\n\n        <div class=\"tp-panel tp-thermo-panel\">\n          <div class=\"tp-ph\">Thermometer <span class=\"tp-chip\" :style=\"{ color: level.color, borderColor: level.color }\">{{ level.label }}</span></div>\n          <div class=\"tp-thermo\">\n            <div class=\"tp-scale\">\n              <span v-for=\"m in marks\" :key=\"m\" :style=\"{ bottom: pct(m) + '%' }\">{{ m }}°</span>\n            </div>\n            <div class=\"tp-tube\">\n              <div class=\"tp-fill\" :style=\"{ height: (ok ? fillPct : 0) + '%', background: level.color }\"></div>\n              <div class=\"tp-tick\" v-for=\"m in marks\" :key=\"'t' + m\" :style=\"{ bottom: pct(m) + '%' }\"></div>\n            </div>\n            <div class=\"tp-read\">\n              <div class=\"tp-read-v\">{{ ok ? result.c.toFixed(1) : '--' }}<small>°C</small></div>\n              <div class=\"tp-read-l\">{{ rangeText }}</div>\n            </div>\n          </div>\n          <div class=\"tp-bulb\" :style=\"{ background: ok ? level.color : '#1f2023' }\"></div>\n        </div>\n      </div>\n\n      <!-- RIGHT column -->\n      <div class=\"tp-col\">\n        <div class=\"tp-panel\">\n          <div class=\"tp-ph\">Converted values</div>\n          <div class=\"tp-res\" v-for=\"r in rows\" :key=\"r.key\" :class=\"r.key\">\n            <div class=\"tp-res-l\">\n              <div class=\"tp-res-n\">{{ r.name }} <em v-if=\"ok && unit === r.u\">input</em></div>\n              <div class=\"tp-res-f\">{{ r.formula }}</div>\n            </div>\n            <div class=\"tp-res-v\">{{ ok ? result[r.key].toFixed(2) : '—' }}<span>{{ r.sym }}</span></div>\n          </div>\n        </div>\n\n        <div class=\"tp-panel\">\n          <div class=\"tp-ph\">\n            Reading log <span class=\"tp-count\">{{ history.length }}</span>\n            <div class=\"tp-ph-r\">\n              <button class=\"tp-link\" :disabled=\"!history.length\" @click=\"exportCsv\">Export CSV</button>\n              <button class=\"tp-link danger\" :disabled=\"!history.length\" @click=\"clearHistory\">Clear all</button>\n            </div>\n          </div>\n\n          <div class=\"tp-spark\" v-if=\"history.length > 1\">\n            <svg viewBox=\"0 0 300 70\" preserveAspectRatio=\"none\">\n              <polyline :points=\"sparkPoints\" fill=\"none\" stroke=\"#5b93cf\" stroke-width=\"2\" vector-effect=\"non-scaling-stroke\" />\n            </svg>\n            <div class=\"tp-spark-l\"><span>°C trend (oldest → newest)</span><span>{{ sparkMin }}° … {{ sparkMax }}°</span></div>\n          </div>\n\n          <div class=\"tp-log\">\n            <div class=\"tp-log-i\" v-for=\"(h, i) in history\" :key=\"h.time\">\n              <span class=\"tp-dot\" :class=\"'d-' + h.unit\"></span>\n              <div class=\"tp-log-m\">\n                <div><b>{{ h.input.toFixed(2) }} {{ unitSym(h.unit) }}</b>\n                  <span class=\"tp-arrow\">→</span>\n                  <span class=\"c\">{{ h.c.toFixed(2) }}°C</span> ·\n                  <span class=\"f\">{{ h.f.toFixed(2) }}°F</span> ·\n                  <span class=\"k\">{{ h.k.toFixed(2) }}K</span></div>\n                <div class=\"tp-log-t\">{{ when(h.time) }}</div>\n              </div>\n              <button class=\"tp-x\" title=\"Remove\" @click=\"remove(h.time)\">×</button>\n            </div>\n            <div class=\"tp-empty\" v-if=\"!history.length\">No readings logged yet</div>\n          </div>\n        </div>\n      </div>\n    </div>\n  </div>\n</template>\n\n<script>\nexport default {\n  data() {\n    return {\n      value: '', unit: 'C', result: { status: 'idle' }, history: [], notice: null,\n      timer: null, loaded: false, clock: '', clockTimer: null,\n      units: [{ v: 'C', t: '°C  Celsius' }, { v: 'F', t: '°F  Fahrenheit' }, { v: 'K', t: 'K  Kelvin' }],\n      presets: [{ l: 'Freezing', v: 0, u: 'C' }, { l: 'Room', v: 25, u: 'C' }, { l: 'Body', v: 98.6, u: 'F' }, { l: 'Boiling', v: 100, u: 'C' }],\n      marks: [-40, -20, 0, 20, 40, 60, 80, 100, 120],\n      rows: [\n        { key: 'c', u: 'C', name: 'Celsius', sym: '°C', formula: '°C = (°F − 32) × 5/9' },\n        { key: 'f', u: 'F', name: 'Fahrenheit', sym: '°F', formula: '°F = °C × 9/5 + 32' },\n        { key: 'k', u: 'K', name: 'Kelvin', sym: 'K', formula: 'K = °C + 273.15' }\n      ]\n    }\n  },\n  computed: {\n    ok() { return this.result && this.result.status === 'ok' },\n    isError() { return this.result && this.result.status === 'error' },\n    fillPct() { return Math.min(100, Math.max(2, this.pct(this.result.c))) },\n    level() {\n      if (!this.ok) return { label: 'No data', color: '#7d8189' }\n      const c = this.result.c\n      if (c < 0) return { label: 'Freezing', color: '#5b93cf' }\n      if (c < 15) return { label: 'Cold', color: '#4fa3b0' }\n      if (c < 30) return { label: 'Comfortable', color: '#6aa776' }\n      if (c < 50) return { label: 'Hot', color: '#d9874f' }\n      return { label: 'Extreme heat', color: '#e0625a' }\n    },\n    rangeText() {\n      if (this.isError) return 'invalid reading'\n      if (!this.ok) return 'waiting for input'\n      if (this.result.c < -40) return 'below scale (−40 °C)'\n      if (this.result.c > 120) return 'above scale (120 °C)'\n      return 'scale −40 °C … 120 °C'\n    },\n    sparkSeries() { return this.history.slice().reverse().map(h => h.c) },\n    sparkMin() { return Math.min(...this.sparkSeries).toFixed(1) },\n    sparkMax() { return Math.max(...this.sparkSeries).toFixed(1) },\n    sparkPoints() {\n      const s = this.sparkSeries, min = Math.min(...s), max = Math.max(...s), span = (max - min) || 1\n      return s.map((v, i) => `${(i / (s.length - 1)) * 300},${62 - ((v - min) / span) * 54}`).join(' ')\n    }\n  },\n  watch: {\n    msg: function (m) { this.apply(m) }\n  },\n  mounted() {\n    if (this.msg) this.apply(this.msg)\n    this.tick(); this.clockTimer = setInterval(this.tick, 1000)\n  },\n  unmounted() { clearInterval(this.clockTimer) },\n  methods: {\n    apply(m) {\n      if (!m || !m.payload || !m.payload.result) return\n      const p = m.payload\n      this.result = p.result\n      this.history = p.history || []\n      this.notice = p.notice || null\n      // only overwrite the input on first load or after \"Clear\", so replies never fight with typing\n      if (!this.loaded || (p.notice && p.notice.type === 'info' && p.notice.reset)) {\n        this.value = (p.state && p.state.value !== null && p.state.value !== undefined) ? p.state.value : ''\n        this.unit = (p.state && p.state.unit) || 'C'\n        this.loaded = true\n      }\n    },\n    tick() { this.clock = new Date().toLocaleTimeString('en-GB') },\n    onInput() { clearTimeout(this.timer); this.timer = setTimeout(this.convertNow, 250) },\n    convertNow() { this.send({ topic: 'convert', payload: { value: this.value, unit: this.unit } }) },\n    setUnit(u) { this.unit = u; this.convertNow() },\n    preset(p) { this.value = p.v; this.unit = p.u; this.convertNow() },\n    save() { clearTimeout(this.timer); this.send({ topic: 'save', payload: { value: this.value, unit: this.unit } }) },\n    reset() { this.send({ topic: 'reset' }) },\n    clearHistory() { this.send({ topic: 'clear' }) },\n    remove(time) { this.send({ topic: 'delete', payload: { time } }) },\n    unitSym(u) { return u === 'K' ? 'K' : '°' + u },\n    pct(c) { return (c + 40) / 160 * 100 },\n    when(t) { return new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) },\n    exportCsv() {\n      const rows = [['time', 'input', 'unit', 'celsius', 'fahrenheit', 'kelvin']]\n        .concat(this.history.map(h => [h.time, h.input, h.unit, h.c, h.f, h.k]))\n      const blob = new Blob([rows.map(r => r.join(',')).join('\\n')], { type: 'text/csv' })\n      const a = document.createElement('a')\n      a.href = URL.createObjectURL(blob); a.download = 'temperature-log.csv'; a.click()\n      URL.revokeObjectURL(a.href)\n    }\n  }\n}\n</script>\n\n<style>\n.tp { --bg: #1c1d20; --panel: #26272b; --line: #393b40; --soft: #2e3034; --field: #1f2023; --txt: #e4e5e7; --mut: #9a9ea6; --acc: #4b86c6;\n  --cC: #5b93cf; --cF: #d9874f; --cK: #6aa776; --bad: #e0625a;\n  font-family: \"Segoe UI\", Roboto, Arial, sans-serif; color: var(--txt); background: var(--bg);\n  border: 1px solid #2c2e32; border-radius: 8px; min-height: calc(100vh - 28px); box-sizing: border-box; overflow: hidden; }\n.tp * { box-sizing: border-box; }\n.tp-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;\n  background: #4a4d52; border-bottom: 1px solid #3a3c40; padding: 12px 20px; }\n.tp-brand { display: flex; align-items: center; gap: 12px; }\n.tp-logo { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--acc); color: #fff; }\n.tp-title { font-size: 17px; font-weight: 600; color: #fff; }\n.tp-tag { font-size: 12px; color: #c9ccd1; }\n.tp-top-r { display: flex; align-items: center; gap: 16px; }\n.tp-live { font-size: 12px; color: #e4e5e7; display: flex; align-items: center; gap: 6px; background: #3f4247; border: 1px solid #5a5d63; padding: 4px 10px; border-radius: 6px; }\n.tp-live i { width: 8px; height: 8px; border-radius: 50%; background: #7d8189; }\n.tp-live.on i { background: #6aa776; }\n.tp-clock { font-family: Consolas, \"Courier New\", monospace; font-size: 14px; color: #fff; }\n.tp-grid { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; gap: 20px; padding: 20px; }\n.tp-col { display: flex; flex-direction: column; gap: 20px; }\n.tp-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; position: relative; }\n.tp-ph { font-size: 15px; font-weight: 600; color: var(--txt); margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }\n.tp-ph-r { margin-left: auto; display: flex; gap: 6px; }\n.tp-seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 3px; gap: 3px; }\n.tp-seg button { border: 0; background: transparent; color: var(--mut); padding: 8px 4px; border-radius: 4px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: pre; }\n.tp-seg button:hover { color: var(--txt); }\n.tp-seg button.act { background: #3a3d42; color: #fff; font-weight: 600; }\n.tp-num { display: flex; align-items: center; margin-top: 14px; border: 1px solid #45484e; border-radius: 6px; background: var(--field); padding: 0 14px; }\n.tp-num:focus-within { border-color: var(--acc); }\n.tp-num.bad { border-color: var(--bad); }\n.tp-num input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--txt); font-size: 30px; padding: 6px 0; font-family: inherit; }\n.tp-num input::placeholder { color: #55585e; }\n.tp-num input::-webkit-outer-spin-button, .tp-num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }\n.tp-num input[type=number] { -moz-appearance: textfield; appearance: textfield; }\n.tp-suffix { font-size: 18px; color: var(--mut); }\n.tp-err { color: var(--bad); font-size: 13px; margin-top: 6px; }\n.tp-hint { color: var(--mut); font-size: 12px; margin-top: 6px; }\n.tp-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; color: var(--mut); }\n.tp-presets button { background: var(--soft); border: 1px solid var(--line); color: var(--txt); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }\n.tp-presets button:hover { border-color: #5a5d63; background: #34363b; }\n.tp-btns { display: flex; gap: 8px; margin-top: 16px; }\n.tp-b { border: 1px solid #45484e; background: var(--soft); color: var(--txt); border-radius: 6px; padding: 9px 16px; font-size: 14px; font-weight: 500; cursor: pointer; }\n.tp-b:hover:not(:disabled) { background: #34363b; }\n.tp-b-main { flex: 1; background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; }\n.tp-b-main:hover:not(:disabled) { background: #3f75b0; }\n.tp-b:disabled { opacity: .45; cursor: not-allowed; }\n.tp-toast { margin-top: 8px; font-size: 12px; color: #6aa776; }\n.tp-chip { margin-left: auto; font-size: 12px; font-weight: 600; border: 1px solid; border-radius: 12px; padding: 1px 10px; background: transparent; }\n.tp-thermo-panel { padding-bottom: 54px; }\n.tp-thermo { display: flex; align-items: stretch; gap: 14px; height: 230px; padding-left: 4px; }\n.tp-scale { position: relative; width: 34px; font-size: 11px; color: var(--mut); }\n.tp-scale span { position: absolute; right: 0; transform: translateY(50%); }\n.tp-tube { position: relative; width: 22px; border-radius: 11px 11px 0 0; background: var(--field); border: 1px solid #45484e; border-bottom: 0; overflow: hidden; }\n.tp-fill { position: absolute; left: 3px; right: 3px; bottom: 0; border-radius: 8px 8px 0 0; transition: height .5s ease; }\n.tp-tick { position: absolute; left: 0; width: 7px; height: 1px; background: #55585e; }\n.tp-bulb { position: absolute; left: 63px; bottom: 16px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #45484e; transition: background .5s; }\n.tp-read { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }\n.tp-read-v { font-size: 46px; font-weight: 600; line-height: 1; color: var(--txt); }\n.tp-read-v small { font-size: 18px; color: var(--mut); margin-left: 4px; font-weight: 400; }\n.tp-read-l { margin-top: 10px; font-size: 12px; color: var(--mut); }\n.tp-res { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; background: var(--soft); }\n.tp-res:last-child { margin-bottom: 0; }\n.tp-res-l { display: flex; flex-direction: column; padding-left: 12px; border-left: 3px solid; }\n.tp-res.c .tp-res-l { border-color: var(--cC); } .tp-res.f .tp-res-l { border-color: var(--cF); } .tp-res.k .tp-res-l { border-color: var(--cK); }\n.tp-res-n { font-weight: 600; font-size: 15px; }\n.tp-res-n em { font-style: normal; font-size: 11px; color: #c9d6e6; background: #34404e; border-radius: 4px; padding: 1px 6px; margin-left: 6px; font-weight: 500; }\n.tp-res-f { font-size: 12px; color: var(--mut); margin-top: 3px; }\n.tp-res-v { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: #f1f2f3; }\n.tp-res-v span { font-size: 15px; color: var(--mut); margin-left: 4px; font-weight: 400; }\n.tp-count { background: var(--soft); border: 1px solid var(--line); color: var(--mut); border-radius: 10px; padding: 0 8px; font-size: 12px; font-weight: 500; }\n.tp-link { background: var(--soft); border: 1px solid #45484e; color: var(--txt); font-size: 12px; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 500; }\n.tp-link:hover:not(:disabled) { background: #34363b; }\n.tp-link.danger { color: var(--bad); }\n.tp-link:disabled { opacity: .45; cursor: not-allowed; }\n.tp-spark { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px 6px; margin-bottom: 10px; background: var(--field); }\n.tp-spark svg { width: 100%; height: 70px; display: block; }\n.tp-spark-l { display: flex; justify-content: space-between; font-size: 11px; color: var(--mut); margin-top: 4px; }\n.tp-log { max-height: 290px; overflow-y: auto; }\n.tp-log::-webkit-scrollbar { width: 8px; } .tp-log::-webkit-scrollbar-thumb { background: #45484e; border-radius: 4px; }\n.tp-log-i { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid #323439; font-size: 13px; }\n.tp-log-i:last-child { border-bottom: 0; }\n.tp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }\n.d-C { background: var(--cC); } .d-F { background: var(--cF); } .d-K { background: var(--cK); }\n.tp-log-m { flex: 1; }\n.tp-arrow { color: var(--mut); margin: 0 6px; }\n.tp-log-m .c, .tp-log-m .f, .tp-log-m .k { color: #c3c6cb; }\n.tp-log-t { font-size: 11px; color: var(--mut); margin-top: 2px; }\n.tp-x { background: transparent; border: 0; color: #7d8189; font-size: 17px; cursor: pointer; padding: 0 6px; }\n.tp-x:hover { color: var(--bad); }\n.tp-empty { text-align: center; color: var(--mut); padding: 20px; font-size: 13px; }\n@media (max-width: 820px) { .tp-grid { grid-template-columns: 1fr; } }\n</style>\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 200,
+    "y": 140,
+    "wires": [
+      [
+        "fn_logic",
+        "dbg_actions"
+      ]
+    ]
+  },
+  {
+    "id": "fn_logic",
+    "type": "function",
+    "z": "tab_temp",
+    "name": "Temperature logic",
+    "func": "// Temperature logic: receives actions from the dashboard and replies with the full state\n// Topics: convert | save | reset | clear | delete | init\nconst r2 = n => Math.round(n * 100) / 100;\n\nfunction convert(value, unit) {\n    if (value === null || value === undefined || value === '' || isNaN(Number(value))) {\n        return { status: 'idle' };\n    }\n    const v = Number(value);\n\n    // 1) any input -> Celsius\n    let c;\n    if (unit === 'F')      c = (v - 32) * 5 / 9;\n    else if (unit === 'K') c = v - 273.15;\n    else                   c = v;\n\n    // 2) physical check: nothing is colder than absolute zero\n    if (c < -273.15 - 1e-9) {\n        return { status: 'error', message: 'Temperature is below absolute zero (−273.15 °C / 0 K).' };\n    }\n\n    // 3) Celsius -> Fahrenheit and Kelvin\n    return { status: 'ok', input: r2(v), unit: unit, c: r2(c), f: r2(c * 9 / 5 + 32), k: r2(c + 273.15) };\n}\n\nlet state   = flow.get('state')   || { value: null, unit: 'C' };\nlet history = flow.get('history') || [];\nlet notice  = null;\n\nswitch (msg.topic) {\n    case 'convert':\n        state = { value: msg.payload.value, unit: msg.payload.unit };\n        break;\n\n    case 'save': {\n        state = { value: msg.payload.value, unit: msg.payload.unit };\n        const res = convert(state.value, state.unit);\n        if (res.status === 'ok') {\n            history.unshift({ input: res.input, unit: res.unit, c: res.c, f: res.f, k: res.k, time: new Date().toISOString() });\n            if (history.length > 50) history.length = 50;   // keep the last 50 rows\n            notice = { type: 'success', text: '✓ Reading logged' };\n        } else {\n            notice = { type: 'error', text: res.message || 'Enter a valid temperature first' };\n        }\n        break;\n    }\n\n    case 'reset':\n        state  = { value: null, unit: 'C' };\n        notice = { type: 'info', text: 'Input cleared', reset: true };\n        break;\n\n    case 'clear':\n        history = [];\n        notice  = { type: 'info', text: 'History cleared' };\n        break;\n\n    case 'delete':\n        history = history.filter(h => h.time !== (msg.payload && msg.payload.time));\n        notice  = { type: 'info', text: 'Reading removed' };\n        break;\n\n    case 'init':\n    default:\n        break;\n}\n\nflow.set('state', state);\nflow.set('history', history);\n\nconst result = convert(state.value, state.unit);\n\nif (result.status === 'ok')         node.status({ fill: 'green', shape: 'dot',  text: `${result.c} °C | ${result.f} °F | ${result.k} K` });\nelse if (result.status === 'error') node.status({ fill: 'red',   shape: 'dot',  text: 'below absolute zero' });\nelse                                node.status({ fill: 'grey',  shape: 'ring', text: 'waiting for input' });\n\nmsg.payload = { state, result, history, notice };\nreturn msg;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 460,
+    "y": 180,
+    "wires": [
+      [
+        "tpl_ui"
+      ]
+    ]
+  },
+  {
+    "id": "dbg_actions",
+    "type": "debug",
+    "z": "tab_temp",
+    "name": "UI actions",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 450,
+    "y": 100,
+    "wires": []
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "name": "thermosense",
+  "version": "1.0.0",
+  "description": "Real-time temperature conversion dashboard (Celsius / Fahrenheit / Kelvin) built with Node-RED and FlowFuse Dashboard 2.0",
+  "private": true,
+  "scripts": {
+    "start": "node-red -u . flows.json",
+    "build:flow": "node scripts/build-flow.js"
+  },
+  "keywords": [
+    "node-red",
+    "dashboard",
+    "iot",
+    "temperature",
+    "vue",
+    "flowfuse"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@flowfuse/node-red-dashboard": "^1.37.0",
+    "node-red": "^5.0.10"
+  }
+}

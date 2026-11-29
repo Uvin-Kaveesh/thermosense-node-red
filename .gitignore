@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# Node-RED runtime files (generated in the user directory)
+.config.*.json
+.config.*.json.backup
+.flows.json.backup
+flows_cred.json
+.flows_cred.json.backup
+context/
+lib/
+.sessions.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# logs
+*.log
+npm-debug.log*
